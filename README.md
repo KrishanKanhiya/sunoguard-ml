@@ -27,10 +27,10 @@ Production-grade **PyTorch** + **Librosa** ML backend pipeline for unsupervised 
 - Raw manifest and validation report: `data/manifests/`
 - Leakage-safe split data: `data/splits/`
 - Train-only scaler artifacts: `artifacts/scalers/`
-- Phase 1 & Phase 2 summaries: [reports/phase1_summary.md](reports/phase1_summary.md), [reports/phase2_summary.md](reports/phase2_summary.md)
-- Phase 1 training checkpoints and metrics: `artifacts/runs/per_machine_id/dense_ae/`
-- Phase 1 exported deployment bundles: `artifacts/exported/per_machine_id/dense_ae/`
-- Phase 1 evaluation report and plots: `reports/per_machine_id/dense_ae/`
+- Phase 1 & Phase 2 summaries: [reports/phase1_summary.md](reports/phase1_summary.md) ([CSV](reports/phase1_summary.csv)), [reports/phase2_summary.md](reports/phase2_summary.md) ([CSV](reports/phase2_summary.csv))
+- Training checkpoints & metrics: `artifacts/runs/{per_machine_id,per_machine_type}/{dense_ae,conv_ae,cnn_embedding}/`
+- Exported deployment bundles: `artifacts/exported/{per_machine_id,per_machine_type}/{dense_ae,conv_ae,cnn_embedding}/`
+- Evaluation reports and diagnostic plots: `reports/{per_machine_id,per_machine_type}/{dense_ae,conv_ae,cnn_embedding}/`
 - Archived Windows CPU `fan/id_00` baseline: `artifacts/_backup_baseline/`
 - PostgreSQL deployment schema: `src/sunoguard/inference/schema.sql`
 
@@ -266,16 +266,16 @@ result = predict(
 
 ## Results Table
 
-> Populate remaining `_TBD_` rows strictly from `reports/<granularity>/<model>/evaluation_report.md` after running each experiment. See [reports/phase1_summary.md](reports/phase1_summary.md) and [reports/phase2_summary.md](reports/phase2_summary.md) for per-scope and fair-comparison breakdowns.
+> Metrics come strictly from `reports/<granularity>/<model>/evaluation_report.md`. See [reports/phase1_summary.md](reports/phase1_summary.md) and [reports/phase2_summary.md](reports/phase2_summary.md) for per-scope breakdowns, per-ID scoring of per-type models, and consistent idle CPU latency (`104.9–118.5 ms`).
 
 | Scope (`6 dB`) | Model | Granularity | AUC (Arith) | AUC (Harm) | pAUC@0.1 | F1 @ Threshold | Phone Stress AUC Delta | CPU Latency (ms / 10s) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `fan/id_00` | `dense_ae` | `per_machine_id` | 0.8207 | 0.8207 | 0.6278 | 0.4389 | -0.1835 | 112.21 |
+| `fan/id_00` | `dense_ae` | `per_machine_id` | 0.8207 | 0.8207 | 0.6278 | 0.4389 | -0.1835 | 112.21 (111.53 idle) |
 | `fan` (all 4 IDs) | `dense_ae` | `per_machine_id` | 0.9259 | 0.9206 | 0.7901 | 0.7246 | -0.1818 | 108.16 |
 | `slider` (all 4 IDs) | `dense_ae` | `per_machine_id` | 0.9850 | 0.9848 | 0.9216 | 0.9742 | -0.1656 | 76.65 |
-| `fan` + `slider` | `dense_ae` | `per_machine_type` | 0.9540 | 0.9474 | 0.8684 | 0.8026 | -0.3445 | 20.31 |
-| `fan` + `slider` | `conv_ae` | `per_machine_id` | 0.9250 | 0.9125 | 0.8028 | 0.6901 | -0.1402 | 106.24 |
-| `fan` + `slider` | `cnn_embedding` | `per_machine_type` | 0.9397 | 0.9313 | 0.8477 | 0.8282 | -0.3466 | 103.99 |
+| `fan` + `slider` | `dense_ae` | `per_machine_type` | 0.9540 | 0.9474 | 0.8684 | 0.8026 | -0.3445 | 20.32 (104.88 idle) |
+| `fan` + `slider` | `conv_ae` | `per_machine_id` | 0.9250 | 0.9125 | 0.8028 | 0.6901 | -0.1402 | 106.24 (118.51 idle) |
+| `fan` + `slider` | `cnn_embedding` | `per_machine_type` | 0.9397 | 0.9313 | 0.8477 | 0.8282 | -0.3466 | 103.99 (115.21 idle) |
 
 ---
 
