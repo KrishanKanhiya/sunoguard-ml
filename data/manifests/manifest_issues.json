@@ -1,0 +1,43 @@
+{
+  "data_root": "data\\raw",
+  "total_files_scanned": 9644,
+  "valid_files": 9644,
+  "invalid_files": 0,
+  "unmatched_layout_files": 0,
+  "manifest_hash": "9836d79e5fa9c4dc213c858cd4bdde1680a0aee3d3ce850bb551ebae7720aa44",
+  "valid_counts_by_group": {
+    "fan/id_00/6dB": {
+      "normal": 1011,
+      "abnormal": 407
+    },
+    "fan/id_02/6dB": {
+      "normal": 1016,
+      "abnormal": 359
+    },
+    "fan/id_04/6dB": {
+      "normal": 1033,
+      "abnormal": 348
+    },
+    "fan/id_06/6dB": {
+      "normal": 1015,
+      "abnormal": 361
+    },
+    "slider/id_00/6dB": {
+      "normal": 1068,
+      "abnormal": 356
+    },
+    "slider/id_02/6dB": {
+      "normal": 1068,
+      "abnormal": 267
+    },
+    "slider/id_04/6dB": {
+      "normal": 534,
+      "abnormal": 178
+    },
+    "slider/id_06/6dB": {
+      "normal": 534,
+      "abnormal": 89
+    }
+  },
+  "issues": []
+}

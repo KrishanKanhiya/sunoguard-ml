@@ -1,0 +1,62 @@
+{
+  "fan/id_00": {
+    "train_normal": 809,
+    "val_normal": 101,
+    "test_normal": 101,
+    "test_abnormal": 407
+  },
+  "fan/id_02": {
+    "train_normal": 813,
+    "val_normal": 102,
+    "test_normal": 101,
+    "test_abnormal": 359
+  },
+  "fan/id_04": {
+    "train_normal": 826,
+    "val_normal": 103,
+    "test_normal": 104,
+    "test_abnormal": 348
+  },
+  "fan/id_06": {
+    "train_normal": 812,
+    "val_normal": 102,
+    "test_normal": 101,
+    "test_abnormal": 361
+  },
+  "slider/id_00": {
+    "train_normal": 854,
+    "val_normal": 107,
+    "test_normal": 107,
+    "test_abnormal": 356
+  },
+  "slider/id_02": {
+    "train_normal": 854,
+    "val_normal": 107,
+    "test_normal": 107,
+    "test_abnormal": 267
+  },
+  "slider/id_04": {
+    "train_normal": 427,
+    "val_normal": 53,
+    "test_normal": 54,
+    "test_abnormal": 178
+  },
+  "slider/id_06": {
+    "train_normal": 427,
+    "val_normal": 53,
+    "test_normal": 54,
+    "test_abnormal": 89
+  },
+  "fan": {
+    "train_normal": 3260,
+    "val_normal": 408,
+    "test_normal": 407,
+    "test_abnormal": 1475
+  },
+  "slider": {
+    "train_normal": 2563,
+    "val_normal": 320,
+    "test_normal": 321,
+    "test_abnormal": 890
+  }
+}

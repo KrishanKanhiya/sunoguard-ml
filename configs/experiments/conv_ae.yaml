@@ -1,0 +1,11 @@
+features:
+  representation: patches
+  patch_frames: 64
+  patch_hop_frames: 32
+
+model:
+  type: conv_ae
+  conv_ae:
+    in_channels: 1
+    channels: [32, 64, 128]
+    bottleneck_dim: 64

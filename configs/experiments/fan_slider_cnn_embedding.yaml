@@ -1,0 +1,20 @@
+base_config: ../fan_slider_6db.yaml
+
+features:
+  representation: patches
+  patch_frames: 64
+  patch_hop_frames: 32
+
+model:
+  type: cnn_embedding
+  cnn_embedding:
+    channels: [32, 64, 128, 256]
+    embedding_dim: 128
+    proxy_target: machine_id
+    scoring_method: mahalanobis
+    gmm_components: 4
+
+training:
+  granularity: per_machine_type
+  batch_size: 64
+  epochs: 60

@@ -1,0 +1,6 @@
+base_config: ../fan_slider_6db.yaml
+
+training:
+  granularity: per_machine_type
+  batch_size: 128
+  epochs: 100

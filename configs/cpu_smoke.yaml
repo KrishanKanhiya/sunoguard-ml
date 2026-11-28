@@ -1,0 +1,62 @@
+project:
+  name: sunoguard-smoke
+  seed: 42
+  deterministic: true
+  device: cpu
+  num_workers: 0
+
+paths:
+  data_root: data/smoke/raw
+  manifest_path: data/smoke/manifests/manifest.parquet
+  splits_dir: data/smoke/splits
+  cache_dir: data/smoke/cache
+  artifacts_dir: artifacts/smoke
+  reports_dir: reports/smoke
+  mlflow_tracking_uri: sqlite:///artifacts/smoke/mlruns.db
+
+data:
+  expected_sample_rate: 16000
+  expected_duration_s: 2.0
+  duration_tolerance_s: 0.25
+  expected_channels: 8
+  split:
+    train_ratio: 0.70
+    val_ratio: 0.15
+    test_ratio: 0.15
+    balance_test_normal: false
+    granularity: per_machine_id
+
+features:
+  sample_rate: 16000
+  channel_mode: single
+  default_channel: 0
+  n_fft: 1024
+  hop_length: 512
+  win_length: 1024
+  n_mels: 128
+  fmin: 20.0
+  fmax: 8000.0
+  power: 2.0
+  log_eps: 1.0e-6
+  representation: frames
+  frame_stack: 5
+  frame_stride: 1
+  patch_frames: 64
+  patch_hop_frames: 32
+  scaler_eps: 1.0e-6
+
+augmentation:
+  enabled: true
+
+training:
+  granularity: per_machine_id
+  batch_size: 32
+  epochs: 3
+  lr: 1.0e-3
+  early_stopping_patience: 2
+  use_amp: false
+
+evaluation:
+  run_cross_snr: false
+  run_ablations: false
+  run_phone_stress_test: true
