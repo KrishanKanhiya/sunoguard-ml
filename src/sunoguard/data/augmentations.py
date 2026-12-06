@@ -24,6 +24,7 @@ class TrainAudioAugmentor:
             or self.cfg.random_gain_prob > 0
             or self.cfg.time_shift_prob > 0
             or self.cfg.mic_lowpass_prob > 0
+            or self.cfg.mic_highpass_prob > 0
         )
 
     def augment_waveform(self, waveform: np.ndarray, rng: np.random.Generator) -> np.ndarray:
@@ -47,6 +48,13 @@ class TrainAudioAugmentor:
             low_hz, high_hz = self.cfg.mic_lowpass_cutoff_hz
             cutoff = float(rng.uniform(low_hz, min(high_hz, nyquist * 0.95)))
             sos = butter(4, cutoff / nyquist, btype="lowpass", output="sos")
+            y = sosfilt(sos, y).astype(np.float32)
+
+        if rng.random() < self.cfg.mic_highpass_prob:
+            nyquist = 0.5 * float(self.sample_rate)
+            low_hz, high_hz = self.cfg.mic_highpass_cutoff_hz
+            cutoff = float(rng.uniform(max(20.0, low_hz), min(high_hz, nyquist * 0.5)))
+            sos = butter(4, cutoff / nyquist, btype="highpass", output="sos")
             y = sosfilt(sos, y).astype(np.float32)
 
         if rng.random() < self.cfg.gaussian_noise_prob:
@@ -113,6 +121,13 @@ class TrainAudioAugmentor:
             cutoff_bin = int(np.clip((cutoff / max(fmax, 1.0)) * n_mels, 1, n_mels - 1))
             taper = np.linspace(0.0, -1.2 / denom, n_mels - cutoff_bin, dtype=np.float32)
             out[cutoff_bin:, :] += taper[:, None]
+
+        if rng.random() < self.cfg.mic_highpass_prob:
+            low_hz, high_hz = self.cfg.mic_highpass_cutoff_hz
+            cutoff = float(rng.uniform(low_hz, high_hz))
+            cutoff_bin = int(np.clip((cutoff / max(fmax, 1.0)) * n_mels, 1, n_mels - 1))
+            taper = np.linspace(-1.2 / denom, 0.0, cutoff_bin, dtype=np.float32)
+            out[:cutoff_bin, :] += taper[:, None]
 
         if rng.random() < self.cfg.gaussian_noise_prob:
             snr_db = float(rng.uniform(*self.cfg.gaussian_noise_snr_db))

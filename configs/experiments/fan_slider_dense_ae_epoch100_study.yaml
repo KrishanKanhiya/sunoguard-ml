@@ -1,0 +1,120 @@
+project:
+  name: sunoguard-fan-slider-6db-epoch100-study
+  seed: 42
+  deterministic: true
+  device: auto
+  num_workers: 0
+
+paths:
+  data_root: data/raw
+  manifest_path: data/manifests/manifest.parquet
+  splits_dir: data/splits
+  cache_dir: data/cache
+  artifacts_dir: artifacts/studies/undertraining/artifacts
+  reports_dir: reports/studies/undertraining
+  mlflow_tracking_uri: sqlite:///artifacts/studies/undertraining/mlruns.db
+
+download:
+  zenodo_record_id: "3384388"
+  machine_types: ["fan", "slider"]
+  snr_dbs: [6]
+  verify_checksum: true
+  resume: true
+  extract: true
+  timeout_s: 60
+
+data:
+  expected_sample_rate: 16000
+  expected_duration_s: 10.0
+  duration_tolerance_s: 0.25
+  expected_channels: 8
+  min_rms_threshold: 1.0e-7
+  split:
+    train_ratio: 0.80
+    val_ratio: 0.10
+    test_ratio: 0.10
+    balance_test_normal: false
+    granularity: per_machine_id
+
+features:
+  sample_rate: 16000
+  channel_mode: single
+  default_channel: 0
+  n_fft: 1024
+  hop_length: 512
+  win_length: 1024
+  n_mels: 128
+  fmin: 20.0
+  fmax: 8000.0
+  power: 2.0
+  log_eps: 1.0e-6
+  representation: frames
+  frame_stack: 5
+  frame_stride: 1
+  patch_frames: 64
+  patch_hop_frames: 32
+  scaler_eps: 1.0e-6
+
+augmentation:
+  enabled: true
+  gaussian_noise_prob: 0.5
+  gaussian_noise_snr_db: [10.0, 30.0]
+  random_gain_prob: 0.5
+  random_gain_db: [-6.0, 6.0]
+  time_shift_prob: 0.3
+  time_shift_max_frac: 0.1
+  spec_augment_prob: 0.5
+  freq_mask_max_width: 16
+  time_mask_max_width: 16
+  mic_lowpass_prob: 0.25
+  mic_lowpass_cutoff_hz: [3400.0, 7000.0]
+
+model:
+  type: dense_ae
+  dense_ae:
+    input_dim: 640
+    hidden_dims: [128, 128, 128, 128]
+    bottleneck_dim: 8
+    dropout: 0.0
+  conv_ae:
+    in_channels: 1
+    channels: [32, 64, 128]
+    bottleneck_dim: 64
+  cnn_embedding:
+    channels: [32, 64, 128, 256]
+    embedding_dim: 128
+    proxy_target: machine_id
+    scoring_method: mahalanobis
+    gmm_components: 4
+
+training:
+  granularity: per_machine_id
+  batch_size: 512
+  epochs: 100
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  grad_clip_norm: 1.0
+  early_stopping_patience: 8
+  early_stopping_min_delta: 1.0e-5
+  use_amp: true
+
+scoring:
+  aggregation: top_k
+  top_k_percent: 10.0
+  calibration:
+    method: percentile
+    percentile_warning: 95.0
+    percentile_critical: 99.0
+    n_std_warning: 2.0
+    n_std_critical: 3.5
+  health_mapping:
+    scale_alpha: 1.5
+    healthy_min: 70.0
+    warning_min: 40.0
+
+evaluation:
+  pauc_max_fpr: 0.1
+  run_cross_snr: false
+  run_ablations: false
+  run_phone_stress_test: true

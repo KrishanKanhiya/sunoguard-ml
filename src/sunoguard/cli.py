@@ -208,5 +208,70 @@ def report(
     typer.echo(f"Generated report: {md_path} and {html_path}")
 
 
+@app.command("ingest-phone")
+def ingest_phone_cmd(
+    metadata_csv: Path = typer.Option(
+        Path("data/real_phone/metadata.csv"),
+        "--metadata-csv",
+        help="Path to real-phone recording metadata CSV.",
+    ),
+    output: Path = typer.Option(
+        Path("artifacts/real_phone/phone_manifest.json"),
+        "--output",
+        help="Output JSON path for session-disjoint phone manifest.",
+    ),
+    min_calibration_duration_s: float = typer.Option(
+        180.0,
+        "--min-calibration-duration",
+        help="Minimum recommended healthy calibration audio duration (seconds).",
+    ),
+) -> None:
+    """Validate real-phone WAV recordings and emit a leak-free session-disjoint manifest."""
+    from sunoguard.data.phone_ingest import ingest_phone_recordings
+
+    manifest = ingest_phone_recordings(
+        metadata_csv=metadata_csv,
+        output_manifest_path=output,
+        min_calibration_duration_s=min_calibration_duration_s,
+    )
+    typer.echo(
+        f"Ingested {manifest['total_valid_clips']} valid clips "
+        f"({manifest['total_rejected_clips']} rejected) -> {output}"
+    )
+
+
+@app.command("evaluate-real")
+def evaluate_real_cmd(
+    manifest: Path = typer.Option(
+        Path("artifacts/real_phone/phone_manifest.json"),
+        "--manifest",
+        help="Path to phone_manifest.json produced by ingest-phone.",
+    ),
+    release_dir: Path = typer.Option(
+        Path("artifacts/release/v1.0.0"),
+        "--release-dir",
+        help="Released model bundle directory.",
+    ),
+    output: Path = typer.Option(
+        Path("reports/real_phone_evaluation.json"),
+        "--output",
+        help="Output path for real-phone evaluation JSON (+ .md report).",
+    ),
+    use_onnx: bool = typer.Option(True, "--use-onnx/--no-use-onnx", help="Use ONNX runtime."),
+) -> None:
+    """Evaluate uncalibrated vs calibrated vs simulated phone stress on real recordings."""
+    from sunoguard.evaluation.real_phone import evaluate_real_phone
+
+    report = evaluate_real_phone(
+        manifest_path=manifest,
+        release_dir=release_dir,
+        output_json_path=output,
+        use_onnx=use_onnx,
+    )
+    typer.echo(
+        f"Evaluated {len(report['units'])} unit(s) -> {output} & {output.with_suffix('.md')}"
+    )
+
+
 if __name__ == "__main__":
     app()

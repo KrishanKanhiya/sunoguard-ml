@@ -1,0 +1,25 @@
+base_config: fan_slider_6db_p3.yaml
+
+project:
+  name: sunoguard-fan-slider-6db-p3-per-type
+  seed: 42
+  deterministic: true
+  device: auto
+
+paths:
+  data_root: data/raw
+  manifest_path: data/manifests/manifest.parquet
+  splits_dir: data/splits
+  cache_dir: artifacts/phase7_fallback/cache
+  artifacts_dir: artifacts/phase7_fallback
+  reports_dir: reports/phase7_fallback
+  mlflow_tracking_uri: sqlite:///artifacts/phase7_fallback/mlruns.db
+
+data:
+  split:
+    granularity: per_machine_type
+
+training:
+  granularity: per_machine_type
+  batch_size: 512
+  epochs: 50

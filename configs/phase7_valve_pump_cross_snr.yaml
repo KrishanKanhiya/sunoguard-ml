@@ -1,0 +1,30 @@
+base_config: fan_slider_6db_p3.yaml
+
+project:
+  name: sunoguard-4machine-cross-snr-p3
+  seed: 42
+  deterministic: true
+  device: auto
+
+paths:
+  data_root: data/raw
+  manifest_path: data/manifests_v2/manifest.parquet
+  splits_dir: data/splits_v2
+  cache_dir: artifacts/phase7_expansion/cache
+  artifacts_dir: artifacts/phase7_expansion
+  reports_dir: reports/phase7_expansion
+  mlflow_tracking_uri: sqlite:///artifacts/phase7_expansion/mlruns.db
+
+download:
+  zenodo_record_id: "3384388"
+  machine_types: ["valve", "pump", "fan", "slider"]
+  snr_dbs: [-6, 0, 6]
+  verify_checksum: true
+  resume: true
+  extract: true
+  timeout_s: 60
+
+evaluation:
+  run_cross_snr: true
+  run_ablations: false
+  run_phone_stress_test: true

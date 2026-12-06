@@ -1,0 +1,57 @@
+name: SunoGuard Release Verification
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Release directory name under artifacts/release/ (e.g. v1.0.0, v1.1.0)"
+        required: true
+        default: "v1.0.0"
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install system audio libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsndfile1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[api,dev]"
+
+      - name: Verify release SHA-256 checksums and manifest
+        env:
+          REL_TAG: ${{ github.event.inputs.release_version || github.ref_name }}
+        run: |
+          REL_DIR="artifacts/release/${REL_TAG}"
+          test -d "${REL_DIR}"
+          test -f "${REL_DIR}/CHECKSUMS.sha256"
+          test -f "${REL_DIR}/release_manifest.json"
+          (cd "${REL_DIR}" && sha256sum -c CHECKSUMS.sha256)
+
+      - name: Run quality & test gate
+        run: |
+          ruff check src tests scripts
+          mypy src
+          pytest -v
+
+      - name: Build API release Docker image (when ../backend exists)
+        if: ${{ hashFiles('../backend/Dockerfile.api') != '' }}
+        run: docker build -f ../backend/Dockerfile.api -t sunoguard-api:${{ github.ref_name }} ..

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
@@ -91,30 +91,63 @@ class CalibratedThresholds:
         return cls(**data)
 
 
+def classify_status(
+    anomaly_score: float,
+    warning_threshold: float,
+    critical_threshold: float | None = None,
+) -> Literal["Healthy", "Warning", "Critical"]:
+    """Single source of truth for Healthy / Warning / Critical status classification."""
+    score = float(anomaly_score)
+    if critical_threshold is not None and score >= float(critical_threshold):
+        return "Critical"
+    if score >= float(warning_threshold):
+        return "Warning"
+    return "Healthy"
+
+
 def score_to_health(
     anomaly_score: float,
     thresholds: CalibratedThresholds,
     mapping_cfg: HealthMappingConfig,
-) -> tuple[float, str]:
-    """Map raw anomaly score to a 0-100 health score and Healthy/Warning/Critical status.
+) -> tuple[float, Literal["Healthy", "Warning", "Critical"]]:
+    """Map raw anomaly score to a monotonic 0-100 health score anchored to status boundaries.
 
-    Formula:
-        health = 100 * exp(-scale_alpha * max(0, score - baseline_median)
-                           / max(critical_threshold - baseline_median, 1e-8))
+    Status is decided strictly by ``classify_status()`` (never by health alone):
+      - Healthy  (score < warning):              health in [healthy_min, 100]
+      - Warning  (warning <= score < critical):  health in [warning_min, healthy_min]
+      - Critical (score >= critical):            health in [0, warning_min]
     """
+    score = float(anomaly_score)
+    status = classify_status(
+        score,
+        warning_threshold=thresholds.warning_threshold,
+        critical_threshold=thresholds.critical_threshold,
+    )
     baseline = thresholds.baseline_median
-    denom = max(thresholds.critical_threshold - baseline, 1e-8)
-    excess = max(0.0, float(anomaly_score) - baseline)
-    health = 100.0 * float(np.exp(-mapping_cfg.scale_alpha * (excess / denom)))
-    health = float(np.clip(health, 0.0, 100.0))
+    warn_t = thresholds.warning_threshold
+    crit_t = max(warn_t, thresholds.critical_threshold)
 
-    if anomaly_score >= thresholds.critical_threshold or health < mapping_cfg.warning_min:
-        status = "Critical"
-    elif anomaly_score >= thresholds.warning_threshold or health < mapping_cfg.healthy_min:
-        status = "Warning"
+    if status == "Healthy":
+        if score <= baseline or warn_t <= baseline:
+            health = 100.0
+        else:
+            frac = (score - baseline) / (warn_t - baseline)
+            health = 100.0 - (100.0 - mapping_cfg.healthy_min) * frac
+    elif status == "Warning":
+        if crit_t <= warn_t:
+            health = mapping_cfg.healthy_min
+        else:
+            frac = (score - warn_t) / (crit_t - warn_t)
+            health = (
+                mapping_cfg.healthy_min
+                - (mapping_cfg.healthy_min - mapping_cfg.warning_min) * frac
+            )
     else:
-        status = "Healthy"
+        denom = max(crit_t - baseline, 1e-8)
+        excess = max(0.0, score - crit_t) / denom
+        health = mapping_cfg.warning_min * float(np.exp(-mapping_cfg.scale_alpha * excess))
 
+    health = float(np.clip(health, 0.0, 100.0))
     return round(health, 2), status
 
 

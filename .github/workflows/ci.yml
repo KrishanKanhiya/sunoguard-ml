@@ -1,0 +1,122 @@
+name: SunoGuard CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  lint-typecheck-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system audio libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsndfile1 ffmpeg
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package with API and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[api,dev]"
+
+      - name: Run Ruff lint
+        run: ruff check src tests scripts
+
+      - name: Run strict Mypy typecheck
+        run: mypy src
+
+      - name: Verify Alembic offline PostgreSQL DDL (when ../backend is present)
+        run: |
+          if [ -f ../backend/alembic.ini ]; then
+            (cd ../backend && alembic -c alembic.ini upgrade head --sql > /tmp/schema_head.sql)
+          fi
+
+      - name: Run unit, API, and synthetic pipeline tests
+        run: pytest -v
+
+      - name: Run dependency vulnerability audit (advisory)
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit
+
+  docker-api-build:
+    runs-on: ubuntu-latest
+    needs: [lint-typecheck-test]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify v1.0.0 release checksums (if release bundle checked out)
+        run: |
+          if [ -f artifacts/release/v1.0.0/CHECKSUMS.sha256 ]; then
+            (cd artifacts/release/v1.0.0 && sha256sum -c CHECKSUMS.sha256)
+          else
+            echo "Release artifacts excluded from git checkout; skipping release checksum gate."
+          fi
+
+      - name: Build API container image (CPU, when ../backend & release bundle exist)
+        if: ${{ hashFiles('artifacts/release/v1.0.0/release_manifest.json', '../backend/Dockerfile.api') != '' }}
+        run: docker build -f ../backend/Dockerfile.api -t sunoguard-api:ci ..
+
+      - name: Build Training/CLI container image (CPU)
+        run: docker build -f Dockerfile -t sunoguard-cli:ci .
+
+  frontend-and-openapi-contract:
+    runs-on: ubuntu-latest
+    needs: [lint-typecheck-test]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python and Node.js
+        if: ${{ hashFiles('../frontend/package.json', '../backend/pyproject.toml') != '' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Set up Node 22
+        if: ${{ hashFiles('../frontend/package.json') != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ../frontend/package-lock.json
+
+      - name: Install backend and frontend dependencies
+        if: ${{ hashFiles('../frontend/package.json', '../backend/pyproject.toml') != '' }}
+        run: |
+          pip install -e ".[api]" ../backend
+          (cd ../frontend && npm ci)
+
+      - name: Verify OpenAPI contract matches committed generated TypeScript types
+        if: ${{ hashFiles('../frontend/package.json', '../backend/pyproject.toml') != '' }}
+        run: python scripts/check_openapi_contract.py
+
+      - name: Frontend typecheck, unit/MSW tests, build, and bundle secret scan
+        if: ${{ hashFiles('../frontend/package.json') != '' }}
+        run: |
+          cd ../frontend
+          npm run typecheck
+          npm test
+          VITE_API_BASE_URL=/api VITE_USE_MOCKS=false npm run build
+          if grep -R -n -E "dev-local-api-key|VITE_API_KEY|SUNOGUARD_PROXY_API_KEY" dist/; then
+            echo "ERROR: API key material found in compiled browser bundle!"
+            exit 1
+          fi

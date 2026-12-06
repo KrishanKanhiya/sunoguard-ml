@@ -1,0 +1,4 @@
+clip_path,machine_type,machine_model_id,unit_name,session_id,split_role,label,phone_model,distance_m,mic_orientation,notes
+# EXAMPLE_ROW_REMOVE_COMMENT_AND_ADD_REAL_WAVS: data/real_phone/wavs/fan01_cal_01.wav,fan,id_00,bayA_fan01,2026-12-03_sess_cal,calibration,normal,Pixel 7,0.5,perpendicular,3-5 min healthy baseline segment 1
+# EXAMPLE_ROW_REMOVE_COMMENT_AND_ADD_REAL_WAVS: data/real_phone/wavs/fan01_eval_n01.wav,fan,id_00,bayA_fan01,2026-12-03_sess_eval,eval,normal,Pixel 7,0.5,perpendicular,disjoint healthy eval segment
+# EXAMPLE_ROW_REMOVE_COMMENT_AND_ADD_REAL_WAVS: data/real_phone/wavs/fan01_eval_a01.wav,fan,id_00,bayA_fan01,2026-12-03_sess_eval,eval,abnormal,Pixel 7,0.5,perpendicular,verified fault recording

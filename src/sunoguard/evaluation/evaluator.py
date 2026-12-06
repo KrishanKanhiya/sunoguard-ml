@@ -31,6 +31,7 @@ from sunoguard.models import load_model_checkpoint
 from sunoguard.training.scoring import (
     CalibratedThresholds,
     aggregate_unit_scores,
+    classify_status,
     score_clip_dataset,
 )
 from sunoguard.utils.logging import get_logger
@@ -199,12 +200,24 @@ def evaluate_all(
         fp_indices = [
             i
             for i in range(len(metas))
-            if labels[i] == 0 and scores[i] >= thresholds.warning_threshold
+            if labels[i] == 0
+            and classify_status(
+                float(scores[i]),
+                thresholds.warning_threshold,
+                thresholds.critical_threshold,
+            )
+            != "Healthy"
         ]
         fn_indices = [
             i
             for i in range(len(metas))
-            if labels[i] == 1 and scores[i] < thresholds.warning_threshold
+            if labels[i] == 1
+            and classify_status(
+                float(scores[i]),
+                thresholds.warning_threshold,
+                thresholds.critical_threshold,
+            )
+            == "Healthy"
         ]
         worst_candidates: list[tuple[str, int]] = []
         if fp_indices:

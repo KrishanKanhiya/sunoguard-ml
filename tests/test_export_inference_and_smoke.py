@@ -33,7 +33,7 @@ from sunoguard.features.extractor import (
     load_mono_audio,
 )
 from sunoguard.inference.exporter import export_all_runs
-from sunoguard.inference.predictor import predict
+from sunoguard.inference.predictor import _score_units_with_bundle, predict, resolve_exported_bundle
 from sunoguard.training.trainer import Trainer
 from tests.conftest import write_synthetic_wav
 
@@ -183,3 +183,70 @@ def test_end_to_end_pipeline_smoke(synthetic_mimii_root: Path, tmp_path: Path) -
     )
     assert np.isclose(res_arr["anomaly_score"], res_ts["anomaly_score"], atol=1e-5)
     assert (time.perf_counter() - t0) < 60.0
+
+
+def test_resolve_exported_bundle_fallback_and_missing_id(tmp_path: Path) -> None:
+    """Fallback must select per_machine_type and never silently pick an arbitrary per_machine_id."""
+    id00_dir = tmp_path / "models" / "fan" / "id_00"
+    id00_dir.mkdir(parents=True)
+    (id00_dir / "model_card.json").write_text(
+        json.dumps(
+            {
+                "machine_type": "fan",
+                "machine_id": "id_00",
+                "scope": "fan/id_00",
+                "granularity": "per_machine_id",
+                "model_type": "dense_ae",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert resolve_exported_bundle(tmp_path, "fan", "id_00") == id00_dir
+    with pytest.raises(FileNotFoundError, match="no per_machine_type fallback"):
+        resolve_exported_bundle(tmp_path, "fan", "id_99")
+    with pytest.raises(FileNotFoundError, match="no per_machine_type fallback"):
+        resolve_exported_bundle(tmp_path, "fan", None)
+
+    type_dir = tmp_path / "models" / "fan" / "per_machine_type"
+    type_dir.mkdir(parents=True)
+    (type_dir / "model_card.json").write_text(
+        json.dumps(
+            {
+                "machine_type": "fan",
+                "machine_id": "all",
+                "scope": "fan",
+                "granularity": "per_machine_type",
+                "model_type": "dense_ae",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert resolve_exported_bundle(tmp_path, "fan", "id_00") == id00_dir
+    assert resolve_exported_bundle(tmp_path, "fan", "id_99") == type_dir
+    assert resolve_exported_bundle(tmp_path, "fan", None) == type_dir
+
+
+def test_cnn_embedding_density_scoring_fails_loudly(tmp_path: Path) -> None:
+    """Mahalanobis/GMM bundles must fail loudly instead of silently using neg_max_softmax."""
+    import torch
+
+    class _DummyClf(torch.nn.Module):
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return torch.zeros((x.shape[0], 4), dtype=torch.float32)
+
+    bundle = tmp_path / "cnn_bundle"
+    bundle.mkdir()
+    torch.jit.trace(_DummyClf(), torch.randn(1, 1, 16, 16)).save(str(bundle / "model.ts.pt"))
+    card = {
+        "model_type": "cnn_embedding",
+        "model_hyperparams": {"scoring_method": "mahalanobis"},
+        "artifacts": {"torchscript": "model.ts.pt", "onnx": "model.onnx"},
+    }
+    units = np.zeros((2, 1, 16, 16), dtype=np.float32)
+
+    with pytest.raises(ValueError, match="unsupported with use_onnx=True"):
+        _score_units_with_bundle(units, bundle, card, use_onnx=True)
+    with pytest.raises(FileNotFoundError, match="embeddings.ts.pt"):
+        _score_units_with_bundle(units, bundle, card, use_onnx=False)

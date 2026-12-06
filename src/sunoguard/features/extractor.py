@@ -250,6 +250,10 @@ def compute_log_mel(waveform: np.ndarray, cfg: FeaturesConfig) -> np.ndarray:
         mel_spec = _scipy_melspectrogram(waveform, cfg)
 
     log_mel = np.asarray(np.log10(np.maximum(mel_spec, cfg.log_eps)), dtype=np.float32)
+    if cfg.clip_norm_mode == "clip_dc":
+        log_mel = (log_mel - float(np.mean(log_mel))).astype(np.float32)
+    elif cfg.clip_norm_mode == "cmn_band":
+        log_mel = (log_mel - np.mean(log_mel, axis=1, keepdims=True)).astype(np.float32)
     return log_mel
 
 

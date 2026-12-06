@@ -130,8 +130,10 @@ def export_scope(
         "scoring_config": cfg.scoring.model_dump(mode="json"),
         "score_to_health_mapping": {
             "formula": (
-                "100 * exp(-scale_alpha * max(0, score - baseline_median) "
-                "/ max(critical_threshold - baseline_median, 1e-8))"
+                "piecewise monotonic [0, 100] anchored at (baseline_median=100, "
+                "warning_threshold=healthy_min, critical_threshold=warning_min) "
+                "with Critical tail warning_min * exp(-scale_alpha * max(0, score - "
+                "critical_threshold) / max(critical_threshold - baseline_median, 1e-8))"
             ),
             **cfg.scoring.health_mapping.model_dump(mode="json"),
         },

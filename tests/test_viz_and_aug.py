@@ -24,6 +24,7 @@ def test_augmentations_deterministic_and_non_empty(synthetic_mimii_root: Path) -
             random_gain_prob=1.0,
             time_shift_prob=1.0,
             mic_lowpass_prob=1.0,
+            mic_highpass_prob=1.0,
             spec_augment_prob=1.0,
         ),
         sample_rate=16000,

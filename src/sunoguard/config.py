@@ -81,10 +81,13 @@ class FeaturesConfig(BaseModel):
     patch_frames: int = Field(default=64, ge=1)
     patch_hop_frames: int = Field(default=32, ge=1)
     scaler_eps: float = Field(default=1.0e-6, gt=0.0)
+    clip_norm_mode: Literal["none", "clip_dc", "cmn_band"] = "none"
 
     def feature_hash(self) -> str:
         """Deterministic short SHA-256 hash of feature extraction parameters."""
         payload = self.model_dump(mode="json")
+        if payload.get("clip_norm_mode", "none") == "none":
+            payload.pop("clip_norm_mode", None)
         raw = json.dumps(payload, sort_keys=True).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()[:12]
 
@@ -102,6 +105,8 @@ class AugmentationConfig(BaseModel):
     time_mask_max_width: int = Field(default=16, ge=0)
     mic_lowpass_prob: float = Field(default=0.25, ge=0.0, le=1.0)
     mic_lowpass_cutoff_hz: tuple[float, float] = (3400.0, 7000.0)
+    mic_highpass_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    mic_highpass_cutoff_hz: tuple[float, float] = (120.0, 260.0)
 
 
 class DenseAEConfig(BaseModel):
@@ -217,7 +222,15 @@ class AppConfig(BaseModel):
 
     def config_hash(self) -> str:
         """Return a deterministic SHA-256 digest of the entire validated config."""
-        raw = json.dumps(self.model_dump(mode="json"), sort_keys=True).encode("utf-8")
+        payload = self.model_dump(mode="json")
+        feat = payload.get("features", {})
+        if feat.get("clip_norm_mode", "none") == "none":
+            feat.pop("clip_norm_mode", None)
+        aug = payload.get("augmentation", {})
+        if aug.get("mic_highpass_prob", 0.0) == 0.0:
+            aug.pop("mic_highpass_prob", None)
+            aug.pop("mic_highpass_cutoff_hz", None)
+        raw = json.dumps(payload, sort_keys=True).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()[:16]
 
 

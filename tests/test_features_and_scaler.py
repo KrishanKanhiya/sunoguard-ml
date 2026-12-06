@@ -102,3 +102,25 @@ def test_scaler_fits_on_train_only_and_cache_invalidates_on_config_change(
         source_sr=16000,
     )
     np.testing.assert_allclose(out_from_path.model_inputs, out_from_arr.model_inputs, atol=1e-6)
+
+
+def test_clip_norm_modes_and_hash_compatibility(synthetic_mimii_root: Path) -> None:
+    wav_path = synthetic_mimii_root / "0_dB_valve" / "valve" / "id_00" / "normal" / "00000000.wav"
+    wav = load_mono_audio(wav_path, target_sr=16000, channel=0)
+
+    cfg_default = FeaturesConfig(representation="frames", n_mels=128)
+    cfg_none = FeaturesConfig(representation="frames", n_mels=128, clip_norm_mode="none")
+    cfg_dc = FeaturesConfig(representation="frames", n_mels=128, clip_norm_mode="clip_dc")
+    cfg_cmn = FeaturesConfig(representation="frames", n_mels=128, clip_norm_mode="cmn_band")
+    assert cfg_default.feature_hash() == cfg_none.feature_hash()
+    assert cfg_dc.feature_hash() != cfg_none.feature_hash()
+    assert cfg_cmn.feature_hash() != cfg_dc.feature_hash()
+
+    # clip_dc removes constant clip-wide AGC gain offsets (above log_eps floor)
+    mel_dc_1 = compute_log_mel(wav, cfg_dc)
+    mel_dc_gained = compute_log_mel(wav * 4.0, cfg_dc)
+    np.testing.assert_allclose(mel_dc_1, mel_dc_gained, atol=1e-4)
+
+    # cmn_band centers every mel bin across time
+    mel_cmn = compute_log_mel(wav, cfg_cmn)
+    np.testing.assert_allclose(np.mean(mel_cmn, axis=1), np.zeros(128), atol=1e-5)

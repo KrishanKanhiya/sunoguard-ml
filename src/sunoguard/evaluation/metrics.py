@@ -13,6 +13,8 @@ from sklearn.metrics import (
     roc_curve,
 )
 
+from sunoguard.training.scoring import classify_status
+
 
 @dataclass
 class GroupMetrics:
@@ -66,7 +68,10 @@ def compute_binary_metrics(
         partial_auc = float(roc_auc_score(y_true_arr, y_score_arr, max_fpr=pauc_max_fpr))
         ap = float(average_precision_score(y_true_arr, y_score_arr))
 
-    y_pred = (y_score_arr >= threshold).astype(np.int64)
+    y_pred = np.asarray(
+        [1 if classify_status(float(s), threshold) != "Healthy" else 0 for s in y_score_arr],
+        dtype=np.int64,
+    )
     cm = confusion_matrix(y_true_arr, y_pred, labels=[0, 1])
     tn, fp, fn, tp = (int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1]))
 
